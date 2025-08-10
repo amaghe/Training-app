@@ -1,19 +1,1264 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<title>My static Space</title>
-		<link rel="stylesheet" href="style.css" />
-	</head>
-	<body>
-		<div class="card">
-			<h1>Welcome to your static Space!</h1>
-			<p>You can modify this app directly by editing <i>index.html</i> in the Files and versions tab.</p>
-			<p>
-				Also don't forget to check the
-				<a href="https://huggingface.co/docs/hub/spaces" target="_blank">Spaces documentation</a>.
-			</p>
-		</div>
-	</body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Training Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .rest-timer-active {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { background-color: #f0fdf4; }
+            50% { background-color: #bbf7d0; }
+            100% { background-color: #f0fdf4; }
+        }
+        [data-completed="true"] {
+            border-left-color: #10b981;
+            border-left-width: 4px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-800">Training Tracker</h1>
+            <div class="flex justify-between items-center mt-4">
+                <div class="flex space-x-2">
+                    <button id="prev-week" class="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300">←</button>
+                    <span id="week-display" class="px-3 py-1 font-medium">Week 1</span>
+                    <button id="next-week" class="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300">→</button>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="settings-btn" class="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300">Settings</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content - Dashboard View -->
+        <main id="main-content">
+            <!-- Week Overview -->
+            <div id="dashboard-view">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-4 mb-8">
+                    <!-- Day cards will be inserted here by JavaScript -->
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6 mb-8">
+                    <h2 class="text-xl font-semibold mb-4">Weekly Progress</h2>
+                    <div class="h-4 bg-gray-200 rounded-full overflow-hidden">
+                        <div id="weekly-progress-bar" class="h-full bg-green-500 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="weekly-progress-text" class="mt-2 text-sm text-gray-600">0% completed</p>
+                </div>
+            </div>
+
+            <!-- Day View (hidden by default) -->
+            <div id="day-view" class="hidden">
+                <div class="flex items-center mb-6">
+                    <button id="back-to-dashboard" class="mr-4 p-2 rounded-full hover:bg-gray-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                    <h2 id="day-title" class="text-2xl font-bold"></h2>
+                </div>
+                
+                <div id="workout-items" class="space-y-4">
+                    <!-- Workout items will be inserted here by JavaScript -->
+                </div>
+                
+                <div class="mt-8 p-4 bg-blue-50 rounded-lg">
+                    <h3 class="font-semibold text-blue-800 mb-2">Quick Notes</h3>
+                    <textarea id="session-notes" class="w-full p-2 border border-blue-200 rounded" placeholder="Add any general notes about today's session..."></textarea>
+                    <button id="save-notes" class="mt-2 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Save Notes</button>
+                </div>
+            </div>
+
+            <!-- Exercise View (hidden by default) -->
+            <div id="exercise-view" class="hidden">
+                <div class="flex items-center mb-6">
+                    <button id="back-from-exercise" class="mr-4 p-2 rounded-full hover:bg-gray-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                    <h2 id="exercise-title" class="text-2xl font-bold"></h2>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6 mb-6">
+                    <canvas id="exercise-chart" height="200"></canvas>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white rounded-lg overflow-hidden">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="py-2 px-4 text-left">Date</th>
+                                <th class="py-2 px-4 text-left">Sets</th>
+                                <th class="py-2 px-4 text-left">Reps</th>
+                                <th class="py-2 px-4 text-left">Weight</th>
+                                <th class="py-2 px-4 text-left">RPE</th>
+                            </tr>
+                        </thead>
+                        <tbody id="exercise-history">
+                            <!-- Exercise history will be inserted here by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Settings View (hidden by default) -->
+            <div id="settings-view" class="hidden">
+                <div class="flex items-center mb-6">
+                    <button id="back-from-settings" class="mr-4 p-2 rounded-full hover:bg-gray-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                    <h2 class="text-2xl font-bold">Settings</h2>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6 mb-6">
+                    <h3 class="font-semibold mb-4">Preferences</h3>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Units</label>
+                        <select id="units-select" class="w-full p-2 border border-gray-300 rounded">
+                            <option value="kg">Kilograms (kg)</option>
+                            <option value="lb">Pounds (lb)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="flex items-center space-x-2">
+                            <input id="show-knee-pain" type="checkbox" class="rounded text-green-600">
+                            <span class="text-sm font-medium text-gray-700">Show knee pain tracking</span>
+                        </label>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="flex items-center space-x-2">
+                            <input id="show-rest-timer" type="checkbox" class="rounded text-green-600">
+                            <span class="text-sm font-medium text-gray-700">Show rest timer</span>
+                        </label>
+                    </div>
+                    
+                    <button id="save-settings" class="mt-4 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">Save Preferences</button>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h3 class="font-semibold mb-4">Data Management</h3>
+                    
+                    <div class="mb-4">
+                        <button id="export-data" class="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 mb-2">Export All Data</button>
+                        <p class="text-xs text-gray-500">Download a JSON file with all your training data</p>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Import Data</label>
+                        <input id="import-file" type="file" class="w-full p-2 border border-gray-300 rounded mb-2" accept=".json">
+                        <button id="import-data" class="w-full px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700">Import Data</button>
+                        <p class="text-xs text-gray-500 mt-2">Warning: This will replace all current data</p>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <button id="reset-data" class="w-full px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">Reset All Data</button>
+                        <p class="text-xs text-gray-500 mt-2">Clear all logs and reset to default plan</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Rest Timer Modal (hidden by default) -->
+        <div id="rest-timer-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+            <div class="bg-white rounded-lg p-6 w-full max-w-sm">
+                <h3 class="text-xl font-semibold mb-4">Rest Timer</h3>
+                <div class="text-center mb-6">
+                    <div id="rest-timer-display" class="text-5xl font-bold">00:00</div>
+                </div>
+                <div class="flex justify-center space-x-4">
+                    <button id="start-timer" class="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700">Start</button>
+                    <button id="stop-timer" class="px-6 py-2 bg-red-600 text-white rounded hover:bg-red-700">Stop</button>
+                    <button id="close-timer" class="px-6 py-2 bg-gray-600 text-white rounded hover:bg-gray-700">Close</button>
+                </div>
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Duration (seconds)</label>
+                    <input id="timer-duration" type="number" value="90" class="w-full p-2 border border-gray-300 rounded">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Seed data for the default training plan
+        const defaultPlan = {
+            exercises: [
+                { id: 1, name: "Steady-State Cardio", default_sets: null, default_reps_time: "60 min", default_rest: null },
+                { id: 2, name: "Stretching", default_sets: null, default_reps_time: "5-10 min", default_rest: null },
+                { id: 3, name: "Leg Press or Box Squat", default_sets: 4, default_reps_time: "6 reps", default_rest: "2-3 min" },
+                { id: 4, name: "Romanian Deadlift", default_sets: 3, default_reps_time: "8 reps", default_rest: "2 min" },
+                { id: 5, name: "Step-Ups or Split Squats", default_sets: 3, default_reps_time: "8/leg", default_rest: "90 sec" },
+                { id: 6, name: "Hamstring Curl", default_sets: 3, default_reps_time: "10 reps", default_rest: "60-90 sec" },
+                { id: 7, name: "Optional Calf Raise", default_sets: 3, default_reps_time: "12-15 reps", default_rest: "60 sec" },
+                { id: 8, name: "Rest & Mobility", default_sets: null, default_reps_time: "Mobility drills, foam rolling", default_rest: null },
+                { id: 9, name: "Barbell Bench Press", default_sets: 4, default_reps_time: "5-6 reps", default_rest: "2-3 min" },
+                { id: 10, name: "Bent-Over Row", default_sets: 3, default_reps_time: "6-8 reps", default_rest: "2 min" },
+                { id: 11, name: "Pull-Ups / Assisted", default_sets: 3, default_reps_time: "5-8 reps", default_rest: "90 sec" },
+                { id: 12, name: "Overhead Press", default_sets: 3, default_reps_time: "8 reps", default_rest: "2 min" },
+                { id: 13, name: "Dips", default_sets: 3, default_reps_time: "8-12 reps", default_rest: "90 sec" },
+                { id: 14, name: "Neck Flexion/Extension", default_sets: 2, default_reps_time: "12-15 reps", default_rest: "60 sec" },
+                { id: 15, name: "Light Cardio", default_sets: null, default_reps_time: "30 min moderate", default_rest: null },
+                { id: 16, name: "HIIT Intervals", default_sets: null, default_reps_time: "20-30s work / 40-90s rest × 8-10 rounds", default_rest: null },
+                { id: 17, name: "Barbell Curl", default_sets: 3, default_reps_time: "8-10 reps", default_rest: "60-90 sec" },
+                { id: 18, name: "Skull Crusher / Triceps Pushdown", default_sets: 3, default_reps_time: "8-10 reps", default_rest: "60-90 sec" },
+                { id: 19, name: "Lateral Raise", default_sets: 2, default_reps_time: "10 reps", default_rest: "60 sec" },
+                { id: 20, name: "Seated/Standing Calf Raise", default_sets: 4, default_reps_time: "10-15 reps", default_rest: "60 sec" },
+                { id: 21, name: "Neck Lateral Flexion", default_sets: 2, default_reps_time: "15 reps/side", default_rest: "60 sec" },
+                { id: 22, name: "Optional Abs", default_sets: 3, default_reps_time: "30-60s hold or 10-15 reps", default_rest: null }
+            ],
+            planItems: [
+                { id: 1, day_number: 1, order_index: 1, exercise_id: 1, notes: "" },
+                { id: 2, day_number: 1, order_index: 2, exercise_id: 2, notes: "" },
+                { id: 3, day_number: 2, order_index: 1, exercise_id: 3, notes: "" },
+                { id: 4, day_number: 2, order_index: 2, exercise_id: 4, notes: "" },
+                { id: 5, day_number: 2, order_index: 3, exercise_id: 5, notes: "" },
+                { id: 6, day_number: 2, order_index: 4, exercise_id: 6, notes: "" },
+                { id: 7, day_number: 2, order_index: 5, exercise_id: 7, notes: "Optional" },
+                { id: 8, day_number: 3, order_index: 1, exercise_id: 8, notes: "" },
+                { id: 9, day_number: 4, order_index: 1, exercise_id: 9, notes: "" },
+                { id: 10, day_number: 4, order_index: 2, exercise_id: 10, notes: "" },
+                { id: 11, day_number: 4, order_index: 3, exercise_id: 11, notes: "" },
+                { id: 12, day_number: 4, order_index: 4, exercise_id: 12, notes: "" },
+                { id: 13, day_number: 4, order_index: 5, exercise_id: 13, notes: "" },
+                { id: 14, day_number: 4, order_index: 6, exercise_id: 14, notes: "" },
+                { id: 15, day_number: 5, order_index: 1, exercise_id: 15, notes: "" },
+                { id: 16, day_number: 6, order_index: 1, exercise_id: 16, notes: "" },
+                { id: 17, day_number: 7, order_index: 1, exercise_id: 17, notes: "" },
+                { id: 18, day_number: 7, order_index: 2, exercise_id: 18, notes: "" },
+                { id: 19, day_number: 7, order_index: 3, exercise_id: 19, notes: "" },
+                { id: 20, day_number: 7, order_index: 4, exercise_id: 20, notes: "" },
+                { id: 21, day_number: 7, order_index: 5, exercise_id: 21, notes: "" },
+                { id: 22, day_number: 7, order_index: 6, exercise_id: 22, notes: "Optional" }
+            ]
+        };
+
+        // Initialize app data structure
+        let appData = {
+            exercises: [],
+            planItems: [],
+            sessions: [],
+            setLogs: [],
+            userPrefs: {
+                units: "kg",
+                show_rest_timer: true,
+                show_knee_pain: true
+            },
+            currentWeek: 1,
+            currentDay: null,
+            currentExercise: null
+        };
+
+        // DOM elements
+        const elements = {
+            dashboardView: document.getElementById('dashboard-view'),
+            dayView: document.getElementById('day-view'),
+            exerciseView: document.getElementById('exercise-view'),
+            settingsView: document.getElementById('settings-view'),
+            weekDisplay: document.getElementById('week-display'),
+            weeklyProgressBar: document.getElementById('weekly-progress-bar'),
+            weeklyProgressText: document.getElementById('weekly-progress-text'),
+            dayTitle: document.getElementById('day-title'),
+            workoutItems: document.getElementById('workout-items'),
+            exerciseTitle: document.getElementById('exercise-title'),
+            exerciseHistory: document.getElementById('exercise-history'),
+            exerciseChart: document.getElementById('exercise-chart'),
+            sessionNotes: document.getElementById('session-notes'),
+            saveNotes: document.getElementById('save-notes'),
+            unitsSelect: document.getElementById('units-select'),
+            showKneePain: document.getElementById('show-knee-pain'),
+            showRestTimer: document.getElementById('show-rest-timer'),
+            saveSettings: document.getElementById('save-settings'),
+            exportData: document.getElementById('export-data'),
+            importFile: document.getElementById('import-file'),
+            importData: document.getElementById('import-data'),
+            resetData: document.getElementById('reset-data'),
+            prevWeek: document.getElementById('prev-week'),
+            nextWeek: document.getElementById('next-week'),
+            settingsBtn: document.getElementById('settings-btn'),
+            backToDashboard: document.getElementById('back-to-dashboard'),
+            backFromExercise: document.getElementById('back-from-exercise'),
+            backFromSettings: document.getElementById('back-from-settings'),
+            restTimerModal: document.getElementById('rest-timer-modal'),
+            restTimerDisplay: document.getElementById('rest-timer-display'),
+            startTimer: document.getElementById('start-timer'),
+            stopTimer: document.getElementById('stop-timer'),
+            closeTimer: document.getElementById('close-timer'),
+            timerDuration: document.getElementById('timer-duration')
+        };
+
+        // Timer variables
+        let timerInterval;
+        let timerSeconds = 0;
+        let timerRunning = false;
+        let currentTimerSetId = null;
+
+        // Initialize the app
+        function initApp() {
+            loadData();
+            setupEventListeners();
+            renderDashboard();
+            updateWeekDisplay();
+        }
+
+        // Load data from localStorage or initialize with defaults
+        function loadData() {
+            const savedData = localStorage.getItem('trainingTrackerData');
+            
+            if (savedData) {
+                appData = JSON.parse(savedData);
+                
+                // Ensure currentWeek is set
+                if (!appData.currentWeek) {
+                    appData.currentWeek = 1;
+                }
+                
+                // Ensure userPrefs exist
+                if (!appData.userPrefs) {
+                    appData.userPrefs = {
+                        units: "kg",
+                        show_rest_timer: true,
+                        show_knee_pain: true
+                    };
+                }
+            } else {
+                // Initialize with default data
+                appData.exercises = [...defaultPlan.exercises];
+                appData.planItems = [...defaultPlan.planItems];
+                saveData();
+            }
+            
+            // Update UI to reflect preferences
+            updatePreferencesUI();
+        }
+
+        // Save data to localStorage
+        function saveData() {
+            localStorage.setItem('trainingTrackerData', JSON.stringify(appData));
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Navigation
+            elements.prevWeek.addEventListener('click', () => {
+                appData.currentWeek--;
+                updateWeekDisplay();
+                renderDashboard();
+            });
+            
+            elements.nextWeek.addEventListener('click', () => {
+                appData.currentWeek++;
+                updateWeekDisplay();
+                renderDashboard();
+            });
+            
+            elements.settingsBtn.addEventListener('click', showSettingsView);
+            elements.backToDashboard.addEventListener('click', showDashboardView);
+            elements.backFromExercise.addEventListener('click', () => {
+                if (appData.currentDay) {
+                    showDayView(appData.currentDay);
+                } else {
+                    showDashboardView();
+                }
+            });
+            elements.backFromSettings.addEventListener('click', showDashboardView);
+            
+            // Notes
+            elements.saveNotes.addEventListener('click', saveSessionNotes);
+            
+            // Settings
+            elements.saveSettings.addEventListener('click', saveUserPreferences);
+            elements.exportData.addEventListener('click', exportAllData);
+            elements.importData.addEventListener('click', importData);
+            elements.resetData.addEventListener('click', resetAllData);
+            
+            // Timer
+            elements.startTimer.addEventListener('click', startRestTimer);
+            elements.stopTimer.addEventListener('click', stopRestTimer);
+            elements.closeTimer.addEventListener('click', closeRestTimer);
+            
+            // Keyboard shortcuts
+            document.addEventListener('keydown', handleKeyboardShortcuts);
+        }
+
+        // Update preferences UI to match current settings
+        function updatePreferencesUI() {
+            elements.unitsSelect.value = appData.userPrefs.units;
+            elements.showKneePain.checked = appData.userPrefs.show_knee_pain;
+            elements.showRestTimer.checked = appData.userPrefs.show_rest_timer;
+        }
+
+        // Update week display text
+        function updateWeekDisplay() {
+            elements.weekDisplay.textContent = `Week ${appData.currentWeek}`;
+        }
+
+        // Render dashboard view with week overview
+        function renderDashboard() {
+            const daysContainer = elements.dashboardView.querySelector('.grid');
+            daysContainer.innerHTML = '';
+            
+            // Calculate completion for each day
+            const dayCompletions = calculateDayCompletions();
+            
+            for (let day = 1; day <= 7; day++) {
+                const completion = dayCompletions[day] || 0;
+                const dayExercises = appData.planItems.filter(item => item.day_number === day);
+                const exerciseNames = dayExercises.map(item => {
+                    const exercise = appData.exercises.find(e => e.id === item.exercise_id);
+                    return exercise ? exercise.name : '';
+                }).join(', ');
+                
+                const dayCard = document.createElement('div');
+                dayCard.className = 'bg-white rounded-lg shadow p-4 cursor-pointer hover:bg-gray-50 transition-colors';
+                dayCard.dataset.day = day;
+                dayCard.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <h3 class="font-semibold">Day ${day}</h3>
+                        <span class="text-sm ${completion === 100 ? 'text-green-600' : 'text-gray-500'}">${completion}%</span>
+                    </div>
+                    <div class="h-2 bg-gray-200 rounded-full mb-3">
+                        <div class="h-2 bg-green-500 rounded-full" style="width: ${completion}%"></div>
+                    </div>
+                    <p class="text-sm text-gray-600 truncate" title="${exerciseNames}">${exerciseNames}</p>
+                `;
+                
+                dayCard.addEventListener('click', () => showDayView(day));
+                daysContainer.appendChild(dayCard);
+            }
+            
+            // Update weekly progress
+            updateWeeklyProgress(dayCompletions);
+        }
+
+        // Calculate completion percentage for each day
+        function calculateDayCompletions() {
+            const dayCompletions = {};
+            
+            for (let day = 1; day <= 7; day++) {
+                const dayPlanItems = appData.planItems.filter(item => item.day_number === day);
+                if (dayPlanItems.length === 0) continue;
+                
+                // Find sessions for this day in the current week
+                const daySessions = appData.sessions.filter(session => 
+                    session.day_number === day && session.week_number === appData.currentWeek
+                );
+                
+                if (daySessions.length === 0) {
+                    dayCompletions[day] = 0;
+                    continue;
+                }
+                
+                // For each session, calculate completion based on logged sets
+                let totalSets = 0;
+                let completedSets = 0;
+                
+                daySessions.forEach(session => {
+                    const sessionPlanItems = appData.planItems.filter(item => item.day_number === day);
+                    
+                    sessionPlanItems.forEach(planItem => {
+                        const exercise = appData.exercises.find(e => e.id === planItem.exercise_id);
+                        if (!exercise) return;
+                        
+                        // Only count sets for exercises that have sets (not cardio, etc.)
+                        if (exercise.default_sets) {
+                            totalSets += exercise.default_sets;
+                            
+                            // Count how many sets were logged for this plan item in this session
+                            const loggedSets = appData.setLogs.filter(log => 
+                                log.session_id === session.id && log.plan_item_id === planItem.id
+                            ).length;
+                            
+                            completedSets += loggedSets;
+                        } else {
+                            // For exercises without sets (like cardio), count as complete if logged at least once
+                            const isLogged = appData.setLogs.some(log => 
+                                log.session_id === session.id && log.plan_item_id === planItem.id
+                            );
+                            
+                            if (isLogged) {
+                                totalSets += 1;
+                                completedSets += 1;
+                            } else {
+                                totalSets += 1;
+                            }
+                        }
+                    });
+                });
+                
+                dayCompletions[day] = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
+            }
+            
+            return dayCompletions;
+        }
+
+        // Update weekly progress display
+        function updateWeeklyProgress(dayCompletions) {
+            const daysWithWorkouts = appData.planItems.reduce((days, item) => {
+                if (!days.includes(item.day_number)) {
+                    days.push(item.day_number);
+                }
+                return days;
+            }, []);
+            
+            if (daysWithWorkouts.length === 0) {
+                elements.weeklyProgressBar.style.width = '0%';
+                elements.weeklyProgressText.textContent = '0% completed';
+                return;
+            }
+            
+            const totalCompletion = Object.values(dayCompletions).reduce((sum, completion) => sum + completion, 0);
+            const averageCompletion = Math.round(totalCompletion / daysWithWorkouts.length);
+            
+            elements.weeklyProgressBar.style.width = `${averageCompletion}%`;
+            elements.weeklyProgressText.textContent = `${averageCompletion}% completed`;
+        }
+
+        // Show day view with workout items
+        function showDayView(day) {
+            appData.currentDay = day;
+            
+            // Hide other views and show day view
+            elements.dashboardView.classList.add('hidden');
+            elements.exerciseView.classList.add('hidden');
+            elements.settingsView.classList.add('hidden');
+            elements.dayView.classList.remove('hidden');
+            
+            // Set day title
+            elements.dayTitle.textContent = `Day ${day} Workout`;
+            
+            // Clear previous workout items
+            elements.workoutItems.innerHTML = '';
+            
+            // Get plan items for this day
+            const dayPlanItems = appData.planItems
+                .filter(item => item.day_number === day)
+                .sort((a, b) => a.order_index - b.order_index);
+            
+            if (dayPlanItems.length === 0) {
+                elements.workoutItems.innerHTML = '<p class="text-gray-500">No workouts planned for this day.</p>';
+                return;
+            }
+            
+            // Get or create today's session for this day
+            const today = new Date().toISOString().split('T')[0];
+            let session = appData.sessions.find(s => 
+                s.day_number === day && 
+                s.week_number === appData.currentWeek &&
+                s.session_date === today
+            );
+            
+            if (!session) {
+                session = {
+                    id: Date.now().toString(),
+                    session_date: today,
+                    week_number: appData.currentWeek,
+                    day_number: day,
+                    notes: ''
+                };
+                appData.sessions.push(session);
+                saveData();
+            }
+            
+            // Load session notes if any
+            elements.sessionNotes.value = session.notes || '';
+            
+            // Create workout items
+            dayPlanItems.forEach(planItem => {
+                const exercise = appData.exercises.find(e => e.id === planItem.exercise_id);
+                if (!exercise) return;
+                
+                // Get logged sets for this plan item in this session
+                const loggedSets = appData.setLogs
+                    .filter(log => log.session_id === session.id && log.plan_item_id === planItem.id)
+                    .sort((a, b) => a.set_number - b.set_number);
+                
+                const isCompleted = loggedSets.length > 0 || (exercise.default_sets && loggedSets.length >= exercise.default_sets);
+                
+                const workoutItem = document.createElement('div');
+                workoutItem.className = 'bg-white rounded-lg shadow overflow-hidden';
+                workoutItem.dataset.completed = isCompleted;
+                workoutItem.dataset.planItemId = planItem.id;
+                workoutItem.dataset.sessionId = session.id;
+                
+                workoutItem.innerHTML = `
+                    <div class="p-4 flex justify-between items-center cursor-pointer">
+                        <div>
+                            <h3 class="font-semibold">${exercise.name}</h3>
+                            <p class="text-sm text-gray-600">
+                                ${exercise.default_sets ? `${exercise.default_sets} sets × ${exercise.default_reps_time}` : exercise.default_reps_time}
+                                ${exercise.default_rest ? ` • Rest ${exercise.default_rest}` : ''}
+                            </p>
+                        </div>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 transform transition-transform" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+                    <div class="px-4 pb-4 hidden">
+                        <div class="sets-container mb-4">
+                            <!-- Sets will be added here by JavaScript -->
+                        </div>
+                        <div class="flex justify-between">
+                            <button class="add-set-btn px-3 py-1 bg-gray-200 rounded hover:bg-gray-300 text-sm">Add Set</button>
+                            <button class="complete-all-btn px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 text-sm">Complete All</button>
+                        </div>
+                    </div>
+                `;
+                
+                const toggleBtn = workoutItem.querySelector('.p-4');
+                const content = workoutItem.querySelector('.px-4');
+                const arrow = workoutItem.querySelector('svg');
+                
+                toggleBtn.addEventListener('click', () => {
+                    content.classList.toggle('hidden');
+                    arrow.classList.toggle('rotate-180');
+                });
+                
+                const setsContainer = workoutItem.querySelector('.sets-container');
+                const addSetBtn = workoutItem.querySelector('.add-set-btn');
+                const completeAllBtn = workoutItem.querySelector('.complete-all-btn');
+                
+                // Render existing sets
+                renderSets(setsContainer, planItem, exercise, session, loggedSets);
+                
+                // Add set button
+                addSetBtn.addEventListener('click', () => {
+                    const newSetNumber = loggedSets.length + 1;
+                    const newSet = {
+                        id: Date.now().toString(),
+                        session_id: session.id,
+                        plan_item_id: planItem.id,
+                        set_number: newSetNumber,
+                        weight: null,
+                        reps: exercise.default_sets ? parseInt(exercise.default_reps_time) || null : null,
+                        time_seconds: !exercise.default_sets ? 60 : null,
+                        rpe: null,
+                        rest_seconds: exercise.default_rest ? parseRestTime(exercise.default_rest) : null,
+                        knee_pain: 0,
+                        notes: ''
+                    };
+                    
+                    appData.setLogs.push(newSet);
+                    saveData();
+                    renderSets(setsContainer, planItem, exercise, session, [...loggedSets, newSet]);
+                    
+                    // Update completion status
+                    workoutItem.dataset.completed = true;
+                });
+                
+                // Complete all button (for exercises with sets)
+                if (exercise.default_sets) {
+                    completeAllBtn.addEventListener('click', () => {
+                        const setsToAdd = exercise.default_sets - loggedSets.length;
+                        
+                        if (setsToAdd > 0) {
+                            for (let i = 1; i <= setsToAdd; i++) {
+                                const newSetNumber = loggedSets.length + i;
+                                const newSet = {
+                                    id: Date.now().toString(),
+                                    session_id: session.id,
+                                    plan_item_id: planItem.id,
+                                    set_number: newSetNumber,
+                                    weight: null,
+                                    reps: parseInt(exercise.default_reps_time) || null,
+                                    time_seconds: null,
+                                    rpe: null,
+                                    rest_seconds: exercise.default_rest ? parseRestTime(exercise.default_rest) : null,
+                                    knee_pain: 0,
+                                    notes: ''
+                                };
+                                
+                                appData.setLogs.push(newSet);
+                            }
+                            
+                            saveData();
+                            const updatedLoggedSets = appData.setLogs.filter(log => 
+                                log.session_id === session.id && log.plan_item_id === planItem.id
+                            ).sort((a, b) => a.set_number - b.set_number);
+                            
+                            renderSets(setsContainer, planItem, exercise, session, updatedLoggedSets);
+                            workoutItem.dataset.completed = true;
+                        }
+                    });
+                } else {
+                    // For exercises without sets (like cardio), just add one log if not already present
+                    completeAllBtn.addEventListener('click', () => {
+                        if (loggedSets.length === 0) {
+                            const newSet = {
+                                id: Date.now().toString(),
+                                session_id: session.id,
+                                plan_item_id: planItem.id,
+                                set_number: 1,
+                                weight: null,
+                                reps: null,
+                                time_seconds: parseInt(exercise.default_reps_time) * 60 || null,
+                                rpe: null,
+                                rest_seconds: null,
+                                knee_pain: 0,
+                                notes: ''
+                            };
+                            
+                            appData.setLogs.push(newSet);
+                            saveData();
+                            renderSets(setsContainer, planItem, exercise, session, [newSet]);
+                            workoutItem.dataset.completed = true;
+                        }
+                    });
+                }
+                
+                elements.workoutItems.appendChild(workoutItem);
+            });
+        }
+
+        // Render sets for a workout item
+        function renderSets(container, planItem, exercise, session, loggedSets) {
+            container.innerHTML = '';
+            
+            if (loggedSets.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-sm">No sets logged yet.</p>';
+                return;
+            }
+            
+            loggedSets.forEach(set => {
+                const setElement = document.createElement('div');
+                setElement.className = 'mb-3 p-3 bg-gray-50 rounded';
+                setElement.dataset.setId = set.id;
+                
+                // Different fields for different exercise types
+                const isTimed = !exercise.default_sets; // Cardio, stretching, etc.
+                
+                setElement.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-medium">Set ${set.set_number}</span>
+                        <button class="start-rest-btn px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs hover:bg-blue-200">Start Rest</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mb-2">
+                        ${isTimed ? `
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Time (min)</label>
+                                <input type="number" class="set-time w-full p-2 border border-gray-300 rounded" value="${set.time_seconds ? (set.time_seconds / 60).toFixed(1) : ''}" step="0.1">
+                            </div>
+                        ` : `
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Reps</label>
+                                <input type="number" class="set-reps w-full p-2 border border-gray-300 rounded" value="${set.reps || ''}">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Weight (${appData.userPrefs.units})</label>
+                                <input type="number" class="set-weight w-full p-2 border border-gray-300 rounded" value="${set.weight || ''}" step="0.1">
+                            </div>
+                        `}
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mb-2">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">RPE (1-10)</label>
+                            <input type="number" class="set-rpe w-full p-2 border border-gray-300 rounded" value="${set.rpe || ''}" min="1" max="10">
+                        </div>
+                        ${appData.userPrefs.show_knee_pain ? `
+                            <div>
+                                <label class="block text-xs text-gray-600 mb-1">Knee Pain (0-10)</label>
+                                <input type="number" class="set-knee-pain w-full p-2 border border-gray-300 rounded" value="${set.knee_pain || '0'}" min="0" max="10">
+                            </div>
+                        ` : ''}
+                    </div>
+                    <div class="mb-2">
+                        <label class="block text-xs text-gray-600 mb-1">Notes</label>
+                        <input type="text" class="set-notes w-full p-2 border border-gray-300 rounded" value="${set.notes || ''}" placeholder="Any notes about this set...">
+                    </div>
+                    <div class="flex justify-end">
+                        <button class="delete-set-btn px-2 py-1 bg-red-100 text-red-800 rounded text-xs hover:bg-red-200">Delete</button>
+                    </div>
+                `;
+                
+                // Add event listeners for inputs
+                const inputs = setElement.querySelectorAll('input');
+                inputs.forEach(input => {
+                    input.addEventListener('change', () => updateSetData(set.id, input));
+                });
+                
+                // Rest timer button
+                const restBtn = setElement.querySelector('.start-rest-btn');
+                restBtn.addEventListener('click', () => {
+                    currentTimerSetId = set.id;
+                    const defaultRest = exercise.default_rest ? parseRestTime(exercise.default_rest) : 90;
+                    elements.timerDuration.value = defaultRest;
+                    showRestTimer();
+                });
+                
+                // Delete button
+                const deleteBtn = setElement.querySelector('.delete-set-btn');
+                deleteBtn.addEventListener('click', () => {
+                    appData.setLogs = appData.setLogs.filter(log => log.id !== set.id);
+                    saveData();
+                    
+                    // Re-render sets with updated data
+                    const updatedLoggedSets = appData.setLogs.filter(log => 
+                        log.session_id === session.id && log.plan_item_id === planItem.id
+                    ).sort((a, b) => a.set_number - b.set_number);
+                    
+                    renderSets(container, planItem, exercise, session, updatedLoggedSets);
+                    
+                    // Update completion status if no sets left
+                    if (updatedLoggedSets.length === 0) {
+                        const workoutItem = container.closest('[data-plan-item-id]');
+                        if (workoutItem) {
+                            workoutItem.dataset.completed = false;
+                        }
+                    }
+                });
+                
+                container.appendChild(setElement);
+            });
+        }
+
+        // Update set data when inputs change
+        function updateSetData(setId, input) {
+            const set = appData.setLogs.find(log => log.id === setId);
+            if (!set) return;
+            
+            const field = input.classList.contains('set-reps') ? 'reps' :
+                          input.classList.contains('set-weight') ? 'weight' :
+                          input.classList.contains('set-rpe') ? 'rpe' :
+                          input.classList.contains('set-knee-pain') ? 'knee_pain' :
+                          input.classList.contains('set-notes') ? 'notes' :
+                          input.classList.contains('set-time') ? 'time_seconds' : null;
+            
+            if (!field) return;
+            
+            let value = input.value;
+            
+            // Convert time from minutes to seconds
+            if (field === 'time_seconds') {
+                value = value ? Math.round(parseFloat(value) * 60) : null;
+            }
+            
+            // Convert to number if appropriate
+            if (field !== 'notes' && value !== null && value !== '') {
+                value = parseFloat(value);
+            }
+            
+            set[field] = value;
+            saveData();
+        }
+
+        // Parse rest time string (e.g., "2-3 min") into seconds
+        function parseRestTime(restStr) {
+            const match = restStr.match(/(\d+)/);
+            if (match) {
+                const minutes = parseInt(match[1]);
+                return minutes * 60;
+            }
+            return 90; // Default to 90 seconds if parsing fails
+        }
+
+        // Save session notes
+        function saveSessionNotes() {
+            const sessionId = parseInt(elements.sessionNotes.dataset.sessionId);
+            const session = appData.sessions.find(s => s.id === sessionId);
+            
+            if (session) {
+                session.notes = elements.sessionNotes.value;
+                saveData();
+                
+                // Show feedback
+                const originalText = elements.saveNotes.textContent;
+                elements.saveNotes.textContent = 'Saved!';
+                setTimeout(() => {
+                    elements.saveNotes.textContent = originalText;
+                }, 2000);
+            }
+        }
+
+        // Show exercise detail view
+        function showExerciseView(exerciseId) {
+            appData.currentExercise = exerciseId;
+            
+            // Hide other views and show exercise view
+            elements.dashboardView.classList.add('hidden');
+            elements.dayView.classList.add('hidden');
+            elements.settingsView.classList.add('hidden');
+            elements.exerciseView.classList.remove('hidden');
+            
+            const exercise = appData.exercises.find(e => e.id === exerciseId);
+            if (!exercise) return;
+            
+            // Set exercise title
+            elements.exerciseTitle.textContent = exercise.name;
+            
+            // Get all logged sets for this exercise
+            const exercisePlanItems = appData.planItems.filter(item => item.exercise_id === exerciseId);
+            const exerciseLogs = appData.setLogs.filter(log => 
+                exercisePlanItems.some(item => item.id === log.plan_item_id)
+            ).sort((a, b) => {
+                // Sort by date (newest first)
+                const sessionA = appData.sessions.find(s => s.id === a.session_id);
+                const sessionB = appData.sessions.find(s => s.id === b.session_id);
+                return new Date(sessionB.session_date) - new Date(sessionA.session_date);
+            });
+            
+            // Clear previous history
+            elements.exerciseHistory.innerHTML = '';
+            
+            if (exerciseLogs.length === 0) {
+                elements.exerciseHistory.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-gray-500">No history for this exercise yet.</td></tr>';
+                return;
+            }
+            
+            // Group logs by session
+            const logsBySession = {};
+            exerciseLogs.forEach(log => {
+                if (!logsBySession[log.session_id]) {
+                    logsBySession[log.session_id] = [];
+                }
+                logsBySession[log.session_id].push(log);
+            });
+            
+            // Render history table
+            Object.entries(logsBySession).forEach(([sessionId, logs]) => {
+                const session = appData.sessions.find(s => s.id === sessionId);
+                if (!session) return;
+                
+                const sessionDate = new Date(session.session_date);
+                const dateStr = sessionDate.toLocaleDateString();
+                
+                logs.forEach(log => {
+                    const row = document.createElement('tr');
+                    row.className = 'border-t border-gray-200';
+                    
+                    row.innerHTML = `
+                        <td class="py-2 px-4">${dateStr}</td>
+                        <td class="py-2 px-4">${log.set_number}</td>
+                        <td class="py-2 px-4">${log.reps || '-'}</td>
+                        <td class="py-2 px-4">${log.weight ? `${log.weight} ${appData.userPrefs.units}` : '-'}</td>
+                        <td class="py-2 px-4">${log.rpe || '-'}</td>
+                    `;
+                    
+                    elements.exerciseHistory.appendChild(row);
+                });
+            });
+            
+            // Render chart if enough data
+            renderExerciseChart(exercise, exerciseLogs);
+        }
+
+        // Render exercise progress chart
+        function renderExerciseChart(exercise, logs) {
+            const ctx = elements.exerciseChart.getContext('2d');
+            
+            // Destroy previous chart if it exists
+            if (window.exerciseChart) {
+                window.exerciseChart.destroy();
+            }
+            
+            // Only render chart for exercises with sets and reps
+            if (!exercise.default_sets || logs.length < 2) {
+                elements.exerciseChart.style.display = 'none';
+                return;
+            }
+            
+            elements.exerciseChart.style.display = 'block';
+            
+            // Prepare data for chart
+            const sessions = {};
+            logs.forEach(log => {
+                if (!sessions[log.session_id]) {
+                    const session = appData.sessions.find(s => s.id === log.session_id);
+                    sessions[log.session_id] = {
+                        date: session ? new Date(session.session_date) : new Date(),
+                        logs: []
+                    };
+                }
+                sessions[log.session_id].logs.push(log);
+            });
+            
+            // Sort sessions by date
+            const sortedSessions = Object.values(sessions).sort((a, b) => a.date - b.date);
+            
+            // Calculate average weight per session
+            const labels = sortedSessions.map(session => 
+                session.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+            );
+            
+            const data = sortedSessions.map(session => {
+                const validLogs = session.logs.filter(log => log.weight && log.reps);
+                if (validLogs.length === 0) return null;
+                
+                const totalVolume = validLogs.reduce((sum, log) => sum + (log.weight * log.reps), 0);
+                const avgWeight = validLogs.reduce((sum, log) => sum + log.weight, 0) / validLogs.length;
+                
+                return avgWeight;
+            });
+            
+            // Only show chart if we have at least 2 data points
+            if (data.filter(d => d !== null).length < 2) {
+                elements.exerciseChart.style.display = 'none';
+                return;
+            }
+            
+            window.exerciseChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `Average Weight (${appData.userPrefs.units})`,
+                        data: data,
+                        borderColor: 'rgb(16, 185, 129)',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        tension: 0.1,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${context.parsed.y.toFixed(1)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: `Weight (${appData.userPrefs.units})`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Show dashboard view
+        function showDashboardView() {
+            appData.currentDay = null;
+            appData.currentExercise = null;
+            
+            elements.dayView.classList.add('hidden');
+            elements.exerciseView.classList.add('hidden');
+            elements.settingsView.classList.add('hidden');
+            elements.dashboardView.classList.remove('hidden');
+            
+            renderDashboard();
+        }
+
+        // Show settings view
+        function showSettingsView() {
+            elements.dashboardView.classList.add('hidden');
+            elements.dayView.classList.add('hidden');
+            elements.exerciseView.classList.add('hidden');
+            elements.settingsView.classList.remove('hidden');
+        }
+
+        // Save user preferences
+        function saveUserPreferences() {
+            appData.userPrefs = {
+                units: elements.unitsSelect.value,
+                show_rest_timer: elements.showRestTimer.checked,
+                show_knee_pain: elements.showKneePain.checked
+            };
+            
+            saveData();
+            
+            // Show feedback
+            const originalText = elements.saveSettings.textContent;
+            elements.saveSettings.textContent = 'Saved!';
+            setTimeout(() => {
+                elements.saveSettings.textContent = originalText;
+            }, 2000);
+            
+            // If we're on the day view, refresh to show/hide knee pain fields
+            if (!elements.dayView.classList.contains('hidden') && appData.currentDay) {
+                showDayView(appData.currentDay);
+            }
+        }
+
+        // Export all data as JSON
+        function exportAllData() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr);
+            
+            const exportName = `training-tracker-export-${new Date().toISOString().split('T')[0]}.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportName);
+            linkElement.click();
+        }
+
+        // Import data from JSON file
+        function importData() {
+            const fileInput = elements.importFile;
+            
+            if (fileInput.files.length === 0) {
+                alert('Please select a file to import.');
+                return;
+            }
+            
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    
+                    // Basic validation
+                    if (!importedData.exercises || !importedData.planItems || !importedData.sessions || !importedData.setLogs) {
+                        throw new Error('Invalid data format');
+                    }
+                    
+                    if (confirm('This will replace all current data. Are you sure?')) {
+                        appData = importedData;
+                        saveData();
+                        
+                        // Reset file input
+                        fileInput.value = '';
+                        
+                        // Show feedback
+                        alert('Data imported successfully!');
+                        
+                        // Refresh UI
+                        showDashboardView();
+                    }
+                } catch (error) {
+                    alert('Error importing data: ' + error.message);
+                }
+            };
+            
+            reader.readAsText(file);
+        }
+
+        // Reset all data to defaults
+        function resetAllData() {
+            if (confirm('This will delete all your data and reset to the default plan. Are you sure?')) {
+                localStorage.removeItem('trainingTrackerData');
+                window.location.reload();
+            }
+        }
+
+        // Show rest timer modal
+        function showRestTimer() {
+            elements.restTimerModal.classList.remove('hidden');
+            stopRestTimer(); // Ensure any running timer is stopped
+            
+            // Set default duration if available
+            if (currentTimerSetId) {
+                const set = appData.setLogs.find(log => log.id === currentTimerSetId);
+                if (set && set.rest_seconds) {
+                    elements.timerDuration.value = set.rest_seconds;
+                }
+            }
+        }
+
+        // Start rest timer
+        function startRestTimer() {
+            stopRestTimer(); // Stop any existing timer
+            
+            const duration = parseInt(elements.timerDuration.value) || 90;
+            timerSeconds = duration;
+            timerRunning = true;
+            
+            updateTimerDisplay();
+            
+            elements.startTimer.disabled = true;
+            elements.stopTimer.disabled = false;
+            
+            timerInterval = setInterval(() => {
+                timerSeconds--;
+                updateTimerDisplay();
+                
+                if (timerSeconds <= 0) {
+                    stopRestTimer();
+                    // Play sound if available
+                    if (typeof Audio !== 'undefined') {
+                        const audio = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU...'); // Short beep
+                        audio.play().catch(e => console.log('Audio playback failed:', e));
+                    }
+                }
+            }, 1000);
+        }
+
+        // Stop rest timer
+        function stopRestTimer() {
+            clearInterval(timerInterval);
+            timerRunning = false;
+            
+            elements.startTimer.disabled = false;
+            elements.stopTimer.disabled = true;
+        }
+
+        // Close rest timer modal
+        function closeRestTimer() {
+            stopRestTimer();
+            elements.restTimerModal.classList.add('hidden');
+        }
+
+        // Update timer display
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timerSeconds / 60);
+            const seconds = timerSeconds % 60;
+            elements.restTimerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+            // Visual feedback when time is running out
+            if (timerSeconds <= 10) {
+                elements.restTimerDisplay.classList.add('text-red-600');
+            } else {
+                elements.restTimerDisplay.classList.remove('text-red-600');
+            }
+        }
+
+        // Handle keyboard shortcuts
+        function handleKeyboardShortcuts(e) {
+            // Only handle shortcuts when not in an input field
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            // C - Complete set (when in day view)
+            if (e.key.toLowerCase() === 'c' && !elements.dayView.classList.contains('hidden')) {
+                const firstIncompleteItem = document.querySelector('[data-plan-item-id]:not([data-completed="true"])');
+                if (firstIncompleteItem) {
+                    const addSetBtn = firstIncompleteItem.querySelector('.add-set-btn');
+                    if (addSetBtn) addSetBtn.click();
+                }
+            }
+            
+            // T - Start rest timer (when in day view and a set is selected)
+            if (e.key.toLowerCase() === 't' && !elements.dayView.classList.contains('hidden')) {
+                const firstSet = document.querySelector('.start-rest-btn');
+                if (firstSet) firstSet.click();
+            }
+            
+            // Escape - Close modal or go back
+            if (e.key === 'Escape') {
+                if (!elements.restTimerModal.classList.contains('hidden')) {
+                    closeRestTimer();
+                } else if (!elements.dashboardView.classList.contains('hidden')) {
+                    // Already on dashboard, do nothing
+                } else {
+                    showDashboardView();
+                }
+            }
+        }
+
+        // Initialize the app when DOM is loaded
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+<p style="border-radius: 8px; text-align: center; font-size: 12px; color: #fff; margin-top: 16px;position: fixed; left: 8px; bottom: 8px; z-index: 10; background: rgba(0, 0, 0, 0.8); padding: 4px 8px;">Made with <img src="https://enzostvs-deepsite.hf.space/logo.svg" alt="DeepSite Logo" style="width: 16px; height: 16px; vertical-align: middle;display:inline-block;margin-right:3px;filter:brightness(0) invert(1);"><a href="https://enzostvs-deepsite.hf.space" style="color: #fff;text-decoration: underline;" target="_blank" >DeepSite</a> - 🧬 <a href="https://enzostvs-deepsite.hf.space?remix=WediBahri/training-app" style="color: #fff;text-decoration: underline;" target="_blank" >Remix</a></p></body>
 </html>
